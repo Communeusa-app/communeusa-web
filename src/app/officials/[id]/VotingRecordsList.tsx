@@ -8,13 +8,13 @@ const PAGE_SIZE = 10;
 
 // ── Public component ───────────────────────────────────────────────────────
 
-export function VotingRecordsList({ records }: { records: VotingRecord[] }) {
+export function VotingRecordsList({ records, emptyMessage }: { records: VotingRecord[]; emptyMessage?: string | null }) {
   const [visible, setVisible] = useState(INITIAL_VISIBLE);
 
   if (records.length === 0) {
     return (
       <p className="text-sm text-muted text-center py-4">
-        No voting records on file
+        {emptyMessage ?? "No voting records on file"}
       </p>
     );
   }
