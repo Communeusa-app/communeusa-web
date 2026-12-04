@@ -100,6 +100,29 @@ export interface VotingRecord {
   source_url: string | null;
 }
 
+export interface ExecutiveAction {
+  id: string;
+  bill_name: string;
+  bill_description: string | null;
+  action: "Signed" | "Vetoed" | "Partially vetoed";
+  action_date: string;
+  source_url: string | null;
+}
+
+/** Bills a governor signed or vetoed. Empty (not an error) when the table is missing or has no rows. */
+export async function getExecutiveActions(officialId: string): Promise<ExecutiveAction[]> {
+  const { data, error } = await supabase
+    .from("executive_actions")
+    .select("id, bill_name, bill_description, action, action_date, source_url")
+    .eq("official_id", officialId)
+    .order("action_date", { ascending: false });
+  if (error) {
+    console.error("getExecutiveActions:", error.message);
+    return [];
+  }
+  return (data ?? []) as ExecutiveAction[];
+}
+
 export interface CampaignFinanceRecord {
   id: string;
   donor_name: string | null;
