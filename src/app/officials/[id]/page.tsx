@@ -164,7 +164,7 @@ export default async function OfficialPage({ params }: Props) {
 
         {/* ── Voting records ───────────────────────────────────────── */}
         <Section title="Voting Records">
-          <VotingRecordsList records={votingRecords} />
+          <VotingRecordsList records={votingRecords} emptyMessage={noVoteMessage(official)} />
         </Section>
 
         {/* ── Campaign finance ─────────────────────────────────────── */}
@@ -381,6 +381,24 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 const STATEWIDE_OFFICE = /governor|secretary of state|treasurer|auditor|attorney general|superintendent|public lands|insurance commissioner/i;
 const LEGISLATOR = /senator|representative|delegate/i;
 const DISTRICT_NOTE = /^(?:district|dist\.?|position|pos\.?|ward|seat)\s*#?\s*\w+$/i;
+
+/**
+ * Offices that do not cast votes on bills. Their profile says so instead of showing an empty list.
+ * Mayors and councils are left out on purpose: whether a mayor votes depends on the form of government.
+ */
+function noVoteMessage(o: OfficialProfile): string | null {
+  const title = o.office_title ?? "";
+  const statewideExec = o.level === "state" && STATEWIDE_OFFICE.test(title) && !LEGISLATOR.test(title);
+  const countyOffice = o.level === "county" && !/commissioner|council/i.test(title);
+  if (!statewideExec && !countyOffice) return null;
+  if (/governor/i.test(title) && !/lieutenant/i.test(title)) {
+    return "The Governor signs or vetoes bills and does not vote on them, so there are no roll call votes to show. Signed and vetoed bills are not shown here yet.";
+  }
+  if (/executive/i.test(title)) {
+    return "This office signs or vetoes legislation and does not vote on it, so there are no roll call votes to show.";
+  }
+  return "This office does not cast votes on legislation, so there are no roll call votes to show.";
+}
 
 /**
  * What to show in Details. A district recorded in Notes (older records) is shown as the district,
