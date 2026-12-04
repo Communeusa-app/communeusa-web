@@ -511,6 +511,84 @@ export async function getOfficialsByCounty(
   return (data ?? []) as Official[];
 }
 
+export interface CountyPanelData {
+  federal: Official[];
+  county: Official[];
+  /** City officials grouped by city, for every city in the county. */
+  cities: { city: string; officials: Official[] }[];
+}
+
+/**
+ * Everyone shown when a county is clicked on the map: the state's federal
+ * delegation (senators and House members), the county's own officials, and
+ * the officials of each city inside the county (city councils, mayors).
+ */
+export async function getCountyPanelData(countyName: string): Promise<CountyPanelData> {
+  const empty: CountyPanelData = { federal: [], county: [], cities: [] };
+
+  const { data: state, error: stateError } = await supabase
+    .from("states")
+    .select("id")
+    .eq("abbreviation", "WA")
+    .single();
+  if (stateError) console.error("getCountyPanelData (state lookup):", stateError.message);
+  if (!state) return empty;
+
+  const { data: county, error: countyError } = await supabase
+    .from("counties")
+    .select("id")
+    .eq("name", countyName)
+    .eq("state_id", state.id)
+    .single();
+  if (countyError) console.error("getCountyPanelData (county lookup):", countyError.message);
+  if (!county) return empty;
+
+  const cols = "id, office_title, official_name, party, term_end, appointed_or_elected";
+
+  const [federal, countyOfficials, munis] = await Promise.all([
+    getFederalOfficials("WA"),
+    supabase
+      .from("officials")
+      .select(cols)
+      .eq("level", "county")
+      .eq("county_id", county.id)
+      .eq("is_active", true)
+      .not("official_name", "is", null)
+      .order("office_title"),
+    supabase.from("municipalities").select("id, name").eq("county_id", county.id).order("name"),
+  ]);
+
+  if (countyOfficials.error) console.error("getCountyPanelData (county):", countyOfficials.error.message);
+
+  const cities: CountyPanelData["cities"] = [];
+  const muniRows = (munis.data ?? []) as { id: string; name: string }[];
+  if (muniRows.length) {
+    const { data: cityRows, error: cityError } = await supabase
+      .from("officials")
+      .select(cols + ", municipality_id")
+      .eq("level", "city")
+      .in("municipality_id", muniRows.map((m) => m.id))
+      .eq("is_active", true)
+      .not("official_name", "is", null)
+      .order("office_title")
+      .limit(1000);
+    if (cityError) console.error("getCountyPanelData (cities):", cityError.message);
+
+    const byMuni = new Map<string, Official[]>();
+    for (const row of (cityRows ?? []) as unknown as (Official & { municipality_id: string })[]) {
+      const list = byMuni.get(row.municipality_id) ?? [];
+      list.push(row);
+      byMuni.set(row.municipality_id, list);
+    }
+    for (const m of muniRows) {
+      const officials = byMuni.get(m.id);
+      if (officials?.length) cities.push({ city: m.name, officials });
+    }
+  }
+
+  return { federal, county: (countyOfficials.data ?? []) as Official[], cities };
+}
+
 // ── Smart search: "Seattle mayor", "King County sheriff", "Representatives for King County" ──
 
 export interface SmartSearchResponse {
