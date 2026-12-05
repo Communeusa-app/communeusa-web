@@ -589,6 +589,64 @@ export async function getCountyPanelData(countyName: string): Promise<CountyPane
   return { federal, county: (countyOfficials.data ?? []) as Official[], cities };
 }
 
+// ── City council legislation (Seattle via Legistar) ────────────────────────
+
+export interface CityLegislationItem {
+  id: string;
+  file_number: string;
+  matter_type: string | null;
+  title: string;
+  status: string | null;
+  body_name: string | null;
+  intro_date: string | null;
+  passed_date: string | null;
+  source_url: string | null;
+}
+
+export interface CityVote {
+  id: string;
+  vote: string;
+  motion: string | null;
+  body_name: string | null;
+  action_date: string | null;
+  result: string | null;
+  legislation: CityLegislationItem;
+}
+
+const LEGISLATION_COLS = "id, file_number, matter_type, title, status, body_name, intro_date, passed_date, source_url";
+
+/** Bills, ordinances and resolutions this official sponsors, newest first. Empty for offices without a city feed. */
+export async function getSponsoredLegislation(officialId: string): Promise<CityLegislationItem[]> {
+  const { data, error } = await supabase
+    .from("city_legislation_sponsors")
+    .select(`legislation:city_legislation(${LEGISLATION_COLS})`)
+    .eq("official_id", officialId)
+    .limit(1000);
+  if (error) {
+    console.error("getSponsoredLegislation:", error.message);
+    return [];
+  }
+  const rows = ((data ?? []) as unknown as { legislation: CityLegislationItem | null }[])
+    .map((r) => r.legislation)
+    .filter((l): l is CityLegislationItem => !!l);
+  return rows.sort((a, b) => (b.intro_date ?? "").localeCompare(a.intro_date ?? ""));
+}
+
+/** How this official voted on city legislation, newest first. Each vote is on a motion, not always final passage. */
+export async function getCityVotes(officialId: string): Promise<CityVote[]> {
+  const { data, error } = await supabase
+    .from("city_votes")
+    .select(`id, vote, motion, body_name, action_date, result, legislation:city_legislation(${LEGISLATION_COLS})`)
+    .eq("official_id", officialId)
+    .order("action_date", { ascending: false })
+    .limit(1000);
+  if (error) {
+    console.error("getCityVotes:", error.message);
+    return [];
+  }
+  return ((data ?? []) as unknown as CityVote[]).filter((v) => !!v.legislation);
+}
+
 // ── Smart search: "Seattle mayor", "King County sheriff", "Representatives for King County" ──
 
 export interface SmartSearchResponse {
