@@ -534,8 +534,13 @@ export async function getOfficialsByCounty(
   return (data ?? []) as Official[];
 }
 
+const STATEWIDE_EXEC = /governor|secretary of state|treasurer|auditor|attorney general|superintendent|public lands|insurance commissioner/i;
+const LEGISLATOR_TITLE = /senator|representative|delegate/i;
+
 export interface CountyPanelData {
   federal: Official[];
+  /** Statewide executives (governor, secretary of state, and so on). Legislators depend on district, so they are not listed. */
+  state: Official[];
   county: Official[];
   /** City officials grouped by city, for every city in the county. */
   cities: { city: string; officials: Official[] }[];
@@ -547,7 +552,7 @@ export interface CountyPanelData {
  * the officials of each city inside the county (city councils, mayors).
  */
 export async function getCountyPanelData(countyName: string): Promise<CountyPanelData> {
-  const empty: CountyPanelData = { federal: [], county: [], cities: [] };
+  const empty: CountyPanelData = { federal: [], state: [], county: [], cities: [] };
 
   const { data: state, error: stateError } = await supabase
     .from("states")
@@ -568,8 +573,16 @@ export async function getCountyPanelData(countyName: string): Promise<CountyPane
 
   const cols = "id, office_title, official_name, party, term_end, appointed_or_elected";
 
-  const [federal, countyOfficials, munis] = await Promise.all([
+  const [federal, stateRows, countyOfficials, munis] = await Promise.all([
     getFederalOfficials("WA"),
+    supabase
+      .from("officials")
+      .select(cols)
+      .eq("level", "state")
+      .eq("state_id", state.id)
+      .eq("is_active", true)
+      .not("official_name", "is", null)
+      .limit(1000),
     supabase
       .from("officials")
       .select(cols)
@@ -609,7 +622,13 @@ export async function getCountyPanelData(countyName: string): Promise<CountyPane
     }
   }
 
-  return { federal, county: (countyOfficials.data ?? []) as Official[], cities };
+  if (stateRows.error) console.error("getCountyPanelData (state):", stateRows.error.message);
+  const statewide = ((stateRows.data ?? []) as Official[])
+    .filter((o) => STATEWIDE_EXEC.test(o.office_title ?? "") && !LEGISLATOR_TITLE.test(o.office_title ?? ""))
+    .sort((a, b) => Number(/^governor$/i.test((b.office_title ?? "").trim())) - Number(/^governor$/i.test((a.office_title ?? "").trim()))
+      || (a.office_title ?? "").localeCompare(b.office_title ?? ""));
+
+  return { federal, state: statewide, county: (countyOfficials.data ?? []) as Official[], cities };
 }
 
 // ── City council legislation (Seattle via Legistar) ────────────────────────
