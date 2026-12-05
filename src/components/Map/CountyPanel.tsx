@@ -39,7 +39,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
         if (!alive) return;
         setData(result);
         if (result.county.length === 0) {
-          setTab(result.cities.length > 0 ? "cities" : result.federal.length > 0 ? "federal" : "county");
+          setTab(result.cities.length > 0 ? "cities" : result.state.length > 0 ? "state" : result.federal.length > 0 ? "federal" : "county");
         }
         setLoading(false);
       })
@@ -57,6 +57,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
   const tabs: { id: Tab; label: string; count: number }[] = data
     ? [
         { id: "federal", label: "Federal", count: data.federal.length },
+        { id: "state",   label: "State",   count: data.state.length },
         { id: "county",  label: "County",  count: data.county.length },
         { id: "cities",  label: "Cities",  count: data.cities.length },
       ]
@@ -88,7 +89,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => { setTab(t.id); setCity(null); }}
-              className={`flex-1 px-2 py-2.5 text-xs font-medium transition-colors border-b-2 -mb-px ${
+              className={`flex-1 px-1 py-2.5 text-xs font-medium transition-colors border-b-2 -mb-px ${
                 tab === t.id
                   ? "border-brand-primary text-brand-primary dark:border-brand-light-blue dark:text-brand-light-blue"
                   : "border-transparent text-muted hover:text-fg"
@@ -127,6 +128,13 @@ export function CountyPanel({ countyName, onClose }: Props) {
               Senators represent the whole state. House members are listed for all of Washington, since a county can span several districts.
             </p>
             <OfficialList officials={data.federal} onOpen={open} />
+          </div>
+        ) : tab === "state" ? (
+          <div>
+            <p className="mb-2 text-[11px] leading-relaxed text-muted">
+              Statewide offices that serve every county. State legislators depend on your district, so use the address lookup to find yours.
+            </p>
+            <OfficialList officials={data.state} onOpen={open} />
           </div>
         ) : tab === "county" ? (
           data.county.length ? (
@@ -174,7 +182,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
   );
 }
 
-type Tab = "federal" | "county" | "cities";
+type Tab = "federal" | "state" | "county" | "cities";
 
 function OfficialList({ officials, onOpen }: { officials: Official[]; onOpen: (id: string) => void }) {
   return (
