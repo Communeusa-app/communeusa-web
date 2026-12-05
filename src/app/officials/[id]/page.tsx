@@ -1,10 +1,11 @@
 import { partyLabel } from "@/lib/party";
 import { termEndFallback } from "@/lib/term";
 import Link from "next/link";
-import { getOfficialById, getVotingRecords, getCampaignFinance, getUpcomingElectionForOfficial, getOutsideMoneyForOfficial, getOfficialTerms, getOfficialBio } from "@/app/actions/officials";
+import { getOfficialById, getVotingRecords, getCampaignFinance, getUpcomingElectionForOfficial, getOutsideMoneyForOfficial, getOfficialTerms, getOfficialBio, getExecutiveActions } from "@/app/actions/officials";
 import type { OfficialTerm, OfficialBio } from "@/app/actions/officials";
 import type { OfficialProfile } from "@/app/actions/officials";
 import { VotingRecordsList } from "./VotingRecordsList";
+import { ExecutiveActionsList } from "./ExecutiveActionsList";
 import { CampaignFinanceList } from "./CampaignFinanceList";
 import { OutsideMoney } from "@/components/OutsideMoney";
 import { CorrectionModal } from "@/components/CorrectionModal";
@@ -19,9 +20,10 @@ interface Props {
 
 export default async function OfficialPage({ params }: Props) {
   const { id } = await params;
-  const [official, votingRecords, campaignFinance, upcomingElectionDate, outsideMoney, terms, bio] = await Promise.all([
+  const [official, votingRecords, executiveActions, campaignFinance, upcomingElectionDate, outsideMoney, terms, bio] = await Promise.all([
     getOfficialById(id),
     getVotingRecords(id),
+    getExecutiveActions(id),
     getCampaignFinance(id),
     getUpcomingElectionForOfficial(id),
     getOutsideMoneyForOfficial(id),
@@ -163,6 +165,18 @@ export default async function OfficialPage({ params }: Props) {
         </Section>
 
         {/* ── Voting records ───────────────────────────────────────── */}
+        {official && isGovernor(official) && (
+          <Section title="Bills Signed and Vetoed">
+            {executiveActions.length > 0 ? (
+              <ExecutiveActionsList actions={executiveActions} />
+            ) : (
+              <p className="text-sm text-muted text-center py-4">
+                No signed or vetoed bills on file yet. The Governor signs or vetoes bills instead of voting on them.
+              </p>
+            )}
+          </Section>
+        )}
+
         <Section title="Voting Records">
           <VotingRecordsList records={votingRecords} emptyMessage={noVoteMessage(official)} />
         </Section>
@@ -386,13 +400,17 @@ const DISTRICT_NOTE = /^(?:district|dist\.?|position|pos\.?|ward|seat)\s*#?\s*\w
  * Offices that do not cast votes on bills. Their profile says so instead of showing an empty list.
  * Mayors and councils are left out on purpose: whether a mayor votes depends on the form of government.
  */
+function isGovernor(o: OfficialProfile): boolean {
+  return o.level === "state" && /governor/i.test(o.office_title ?? "") && !/lieutenant/i.test(o.office_title ?? "");
+}
+
 function noVoteMessage(o: OfficialProfile): string | null {
   const title = o.office_title ?? "";
   const statewideExec = o.level === "state" && STATEWIDE_OFFICE.test(title) && !LEGISLATOR.test(title);
   const countyOffice = o.level === "county" && !/commissioner|council/i.test(title);
   if (!statewideExec && !countyOffice) return null;
   if (/governor/i.test(title) && !/lieutenant/i.test(title)) {
-    return "The Governor signs or vetoes bills and does not vote on them, so there are no roll call votes to show. Signed and vetoed bills are not shown here yet.";
+    return "The Governor signs or vetoes bills and does not vote on them, so there are no roll call votes to show. See Bills Signed and Vetoed above.";
   }
   if (/executive/i.test(title)) {
     return "This office signs or vetoes legislation and does not vote on it, so there are no roll call votes to show.";
