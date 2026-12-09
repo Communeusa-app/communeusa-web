@@ -6,6 +6,7 @@ import { getCountyPanelData } from "@/app/actions/officials";
 import type { CountyPanelData, Official } from "@/app/actions/officials";
 import { partyLabel } from "@/lib/party";
 import { termEndShort } from "@/lib/term";
+import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 interface Props {
   countyName: string;
@@ -129,7 +130,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
             <p className="mb-2 text-[11px] leading-relaxed text-muted">
               {data.mapped
                 ? "Senators represent the whole state. House members listed here represent a district that includes part of this county."
-                : "Senators represent the whole state. House members are listed for all of Washington, since a county can span several districts."}
+                : `Senators represent the whole state. House members are listed for all of ${ACTIVE_STATE.name}, since a county can span several districts.`}
             </p>
             <OfficialList officials={data.federal} onOpen={open} />
           </div>

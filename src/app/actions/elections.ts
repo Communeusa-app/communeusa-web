@@ -1,6 +1,7 @@
 "use server";
 
 import { supabase } from "@/lib/supabase";
+import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 export interface ElectionCandidate {
   id: string;
@@ -197,7 +198,7 @@ export async function getWACounties(): Promise<{ id: string; name: string }[]> {
   const { data: state } = await supabase
     .from("states")
     .select("id")
-    .eq("abbreviation", "WA")
+    .eq("abbreviation", ACTIVE_STATE.abbr)
     .single();
   if (!state) return [];
   const { data } = await supabase
@@ -212,7 +213,7 @@ export async function getWACities(): Promise<{ id: string; name: string }[]> {
   const { data: state } = await supabase
     .from("states")
     .select("id")
-    .eq("abbreviation", "WA")
+    .eq("abbreviation", ACTIVE_STATE.abbr)
     .single();
   if (!state) return [];
   const { data } = await supabase

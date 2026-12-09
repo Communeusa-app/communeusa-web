@@ -1,6 +1,7 @@
 "use server";
 
 import { supabase } from "@/lib/supabase";
+import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -192,7 +193,7 @@ function isJunkName(name: string | null | undefined): boolean {
 // ── Public actions ─────────────────────────────────────────────────────────────
 
 export async function getWAStateId(): Promise<string | null> {
-  const { data } = await supabase.from("states").select("id").eq("abbreviation", "WA").single();
+  const { data } = await supabase.from("states").select("id").eq("abbreviation", ACTIVE_STATE.abbr).single();
   return data?.id ?? null;
 }
 
