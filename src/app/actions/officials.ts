@@ -671,6 +671,35 @@ export async function getCountyPanelData(countyName: string): Promise<CountyPane
   return { federal, state: statewide, legislators, mapped, county: (countyOfficials.data ?? []) as Official[], cities };
 }
 
+// ── State bills a legislator sponsored (Open States) ───────────────────────
+
+export interface BillSponsorship {
+  id: string;
+  bill_name: string;
+  bill_title: string | null;
+  session: string;
+  sponsorship: "primary" | "cosponsor";
+  introduced_date: string | null;
+  latest_action: string | null;
+  latest_action_date: string | null;
+  source_url: string | null;
+}
+
+/** Bills this legislator sponsored or co-sponsored, most recently active first. */
+export async function getBillSponsorships(officialId: string): Promise<BillSponsorship[]> {
+  const { data, error } = await supabase
+    .from("bill_sponsorships")
+    .select("id, bill_name, bill_title, session, sponsorship, introduced_date, latest_action, latest_action_date, source_url")
+    .eq("official_id", officialId)
+    .order("latest_action_date", { ascending: false })
+    .limit(1000);
+  if (error) {
+    console.error("getBillSponsorships:", error.message);
+    return [];
+  }
+  return (data ?? []) as BillSponsorship[];
+}
+
 // ── City council legislation (Seattle via Legistar) ────────────────────────
 
 export interface CityLegislationItem {
