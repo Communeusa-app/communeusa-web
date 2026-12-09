@@ -25,6 +25,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
   const [error, setError]         = useState<string | null>(null);
   const [tab, setTab]             = useState<Tab>("county");
   const [city, setCity]           = useState<string | null>(null);
+  const [stateView, setStateView] = useState<StateView>("statewide");
 
   useEffect(() => {
     let alive = true;
@@ -33,6 +34,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
     setError(null);
     setTab("county");
     setCity(null);
+    setStateView("statewide");
 
     getCountyPanelData(countyName)
       .then((result) => {
@@ -57,7 +59,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
   const tabs: { id: Tab; label: string; count: number }[] = data
     ? [
         { id: "federal", label: "Federal", count: data.federal.length },
-        { id: "state",   label: "State",   count: data.state.length },
+        { id: "state",   label: "State",   count: data.state.length + data.legislators.senate.length + data.legislators.house.length },
         { id: "county",  label: "County",  count: data.county.length },
         { id: "cities",  label: "Cities",  count: data.cities.length },
       ]
@@ -125,16 +127,46 @@ export function CountyPanel({ countyName, onClose }: Props) {
         ) : tab === "federal" ? (
           <div>
             <p className="mb-2 text-[11px] leading-relaxed text-muted">
-              Senators represent the whole state. House members are listed for all of Washington, since a county can span several districts.
+              {data.mapped
+                ? "Senators represent the whole state. House members listed here represent a district that includes part of this county."
+                : "Senators represent the whole state. House members are listed for all of Washington, since a county can span several districts."}
             </p>
             <OfficialList officials={data.federal} onOpen={open} />
           </div>
         ) : tab === "state" ? (
           <div>
+            {data.mapped && (
+              <div role="tablist" className="mb-3 flex gap-1 rounded-lg bg-fg/5 p-1 text-[11px] font-medium">
+                {([
+                  ["statewide", "Statewide", data.state.length],
+                  ["senate", "Senate", data.legislators.senate.length],
+                  ["house", "House", data.legislators.house.length],
+                ] as [StateView, string, number][]).map(([id, label, count]) => (
+                  <button
+                    key={id}
+                    role="tab"
+                    aria-selected={stateView === id}
+                    onClick={() => setStateView(id)}
+                    className={`flex-1 rounded-md px-2 py-1.5 transition-colors ${
+                      stateView === id ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+                    }`}
+                  >
+                    {label} {count}
+                  </button>
+                ))}
+              </div>
+            )}
             <p className="mb-2 text-[11px] leading-relaxed text-muted">
-              Statewide offices that serve every county. State legislators depend on your district, so use the address lookup to find yours.
+              {!data.mapped
+                ? "Statewide offices that serve every county. State legislators depend on your district, so use the address lookup to find yours."
+                : stateView === "statewide"
+                  ? "Statewide offices that serve every county."
+                  : "Legislators whose districts include part of this county. Use the address lookup to find the one for your address."}
             </p>
-            <OfficialList officials={data.state} onOpen={open} />
+            <OfficialList
+              officials={!data.mapped || stateView === "statewide" ? data.state : stateView === "senate" ? data.legislators.senate : data.legislators.house}
+              onOpen={open}
+            />
           </div>
         ) : tab === "county" ? (
           data.county.length ? (
@@ -183,6 +215,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
 }
 
 type Tab = "federal" | "state" | "county" | "cities";
+type StateView = "statewide" | "senate" | "house";
 
 function OfficialList({ officials, onOpen }: { officials: Official[]; onOpen: (id: string) => void }) {
   return (
@@ -223,6 +256,7 @@ function OfficialRow({ o, onOpen }: { o: Official; onOpen: () => void }) {
         <div className="min-w-0">
           <p className="text-[11px] font-medium uppercase tracking-wider text-muted">
             {o.office_title ?? "—"}
+            {o.district && /^\d+$/.test(o.district.trim()) ? ` · District ${o.district.trim()}` : ""}
           </p>
           <p className="mt-0.5 text-sm font-semibold text-fg truncate">{o.official_name}</p>
           <p className={`mt-0.5 text-xs ${partyClass(o.party)}`}>

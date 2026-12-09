@@ -86,6 +86,8 @@ export interface Official {
   party: string | null;
   term_end: string | null;
   appointed_or_elected: string | null;
+  /** Only set by queries that select it (county panel legislators and House members). */
+  district?: string | null;
 }
 
 export interface VotingRecord {
@@ -538,9 +540,14 @@ const STATEWIDE_EXEC = /governor|secretary of state|treasurer|auditor|attorney g
 const LEGISLATOR_TITLE = /senator|representative|delegate/i;
 
 export interface CountyPanelData {
+  /** Both senators, plus the House members whose districts include part of the county (all of them when no mapping is loaded). */
   federal: Official[];
-  /** Statewide executives (governor, secretary of state, and so on). Legislators depend on district, so they are not listed. */
+  /** Statewide executives (governor, secretary of state, and so on). */
   state: Official[];
+  /** State legislators whose districts include part of the county. Empty when no mapping is loaded. */
+  legislators: { senate: Official[]; house: Official[] };
+  /** True when county_districts has rows for this county, so federal and legislators are filtered by district. */
+  mapped: boolean;
   county: Official[];
   /** City officials grouped by city, for every city in the county. */
   cities: { city: string; officials: Official[] }[];
@@ -552,7 +559,7 @@ export interface CountyPanelData {
  * the officials of each city inside the county (city councils, mayors).
  */
 export async function getCountyPanelData(countyName: string): Promise<CountyPanelData> {
-  const empty: CountyPanelData = { federal: [], state: [], county: [], cities: [] };
+  const empty: CountyPanelData = { federal: [], state: [], legislators: { senate: [], house: [] }, mapped: false, county: [], cities: [] };
 
   const { data: state, error: stateError } = await supabase
     .from("states")
@@ -573,11 +580,19 @@ export async function getCountyPanelData(countyName: string): Promise<CountyPane
 
   const cols = "id, office_title, official_name, party, term_end, appointed_or_elected";
 
-  const [federal, stateRows, countyOfficials, munis] = await Promise.all([
-    getFederalOfficials("WA"),
+  const [federalRows, districtRows, stateRows, countyOfficials, munis] = await Promise.all([
     supabase
       .from("officials")
-      .select(cols)
+      .select(cols + ", district")
+      .eq("level", "federal")
+      .eq("state_id", state.id)
+      .eq("is_active", true)
+      .not("official_name", "is", null)
+      .order("office_title"),
+    supabase.from("county_districts").select("chamber, district").eq("county_id", county.id),
+    supabase
+      .from("officials")
+      .select(cols + ", district")
       .eq("level", "state")
       .eq("state_id", state.id)
       .eq("is_active", true)
@@ -623,12 +638,37 @@ export async function getCountyPanelData(countyName: string): Promise<CountyPane
   }
 
   if (stateRows.error) console.error("getCountyPanelData (state):", stateRows.error.message);
-  const statewide = ((stateRows.data ?? []) as Official[])
+  const statewide = ((stateRows.data ?? []) as unknown as Official[])
     .filter((o) => STATEWIDE_EXEC.test(o.office_title ?? "") && !LEGISLATOR_TITLE.test(o.office_title ?? ""))
     .sort((a, b) => Number(/^governor$/i.test((b.office_title ?? "").trim())) - Number(/^governor$/i.test((a.office_title ?? "").trim()))
       || (a.office_title ?? "").localeCompare(b.office_title ?? ""));
 
-  return { federal, state: statewide, county: (countyOfficials.data ?? []) as Official[], cities };
+  // District mapping (Census relationship files). Without it, fall back to listing every House member.
+  if (districtRows.error) console.error("getCountyPanelData (districts):", districtRows.error.message);
+  const sets: Record<string, Set<number>> = { congress: new Set(), state_senate: new Set(), state_house: new Set() };
+  for (const r of (districtRows.data ?? []) as { chamber: string; district: number }[]) sets[r.chamber]?.add(r.district);
+  const mapped = sets.congress.size > 0;
+
+  if (federalRows.error) console.error("getCountyPanelData (federal):", federalRows.error.message);
+  const districtOf = (o: Official) => parseInt((o.district ?? "").trim(), 10);
+  const byDistrict = (a: Official, b: Official) =>
+    (districtOf(a) || 0) - (districtOf(b) || 0) || a.official_name.localeCompare(b.official_name);
+  const federal = ((federalRows.data ?? []) as unknown as Official[])
+    .filter((o) => !mapped || /senator/i.test(o.office_title ?? "") || sets.congress.has(districtOf(o)))
+    .sort((a, b) => Number(/senator/i.test(b.office_title ?? "")) - Number(/senator/i.test(a.office_title ?? "")) || byDistrict(a, b));
+
+  const legislators: CountyPanelData["legislators"] = { senate: [], house: [] };
+  if (mapped) {
+    for (const o of (stateRows.data ?? []) as unknown as Official[]) {
+      const title = o.office_title ?? "";
+      if (/senat/i.test(title) && sets.state_senate.has(districtOf(o))) legislators.senate.push(o);
+      else if (/house|representative/i.test(title) && sets.state_house.has(districtOf(o))) legislators.house.push(o);
+    }
+    legislators.senate.sort(byDistrict);
+    legislators.house.sort(byDistrict);
+  }
+
+  return { federal, state: statewide, legislators, mapped, county: (countyOfficials.data ?? []) as Official[], cities };
 }
 
 // ── City council legislation (Seattle via Legistar) ────────────────────────
