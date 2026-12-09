@@ -2,6 +2,7 @@
 
 import { cache } from "react";
 import { supabase } from "@/lib/supabase";
+import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 // ── Bill description enrichment ────────────────────────────────────────────
 //
@@ -36,7 +37,7 @@ const fetchWaStateBillDescription = cache(async (identifier: string): Promise<st
   try {
     const url =
       `https://v3.openstates.org/bills` +
-      `?jurisdiction=ocd-jurisdiction%2Fcountry%3Aus%2Fstate%3Awa%2Fgovernment` +
+      `?jurisdiction=ocd-jurisdiction%2Fcountry%3Aus%2Fstate%3A${ACTIVE_STATE.abbr.toLowerCase()}%2Fgovernment` +
       `&identifier=${encodeURIComponent(identifier)}` +
       `&apikey=${apiKey}`;
     const res = await fetch(url, { next: { revalidate: 86400 } });
@@ -503,7 +504,7 @@ export async function getOfficialsByCounty(
   const { data: state, error: stateError } = await supabase
     .from("states")
     .select("id")
-    .eq("abbreviation", "WA")
+    .eq("abbreviation", ACTIVE_STATE.abbr)
     .single();
 
   if (stateError) console.error("getOfficialsByCounty (state lookup):", stateError.message);
@@ -564,7 +565,7 @@ export async function getCountyPanelData(countyName: string): Promise<CountyPane
   const { data: state, error: stateError } = await supabase
     .from("states")
     .select("id")
-    .eq("abbreviation", "WA")
+    .eq("abbreviation", ACTIVE_STATE.abbr)
     .single();
   if (stateError) console.error("getCountyPanelData (state lookup):", stateError.message);
   if (!state) return empty;

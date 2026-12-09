@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
 import * as topojson from "topojson-client";
 import type { DistrictType, DistrictOfficialMap, DistrictRep, RecentlyRedrawn } from "@/app/actions/districts";
+import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 const STATES_URL   = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
 const COUNTIES_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json";
@@ -38,7 +39,7 @@ const DISTRICT_FILL_HOVER  = "rgba(24,95,165,0.38)";
 const STROKE               = "#ffffff";
 const WIDTH                = 960;
 const HEIGHT               = 600;
-const WA_FIPS              = "53";
+const WA_FIPS              = ACTIVE_STATE.fips;
 const ZOOM_DURATION        = 750;
 
 const WA_COUNTY_NAMES: Record<string, string> = {

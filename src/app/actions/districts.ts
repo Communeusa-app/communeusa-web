@@ -1,6 +1,7 @@
 "use server";
 
 import { supabase } from "@/lib/supabase";
+import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 export type DistrictType = "congressional" | "house" | "senate";
 export type DistrictRep = { id: string; name: string };
@@ -62,7 +63,7 @@ export async function getRedistrictedDistricts(): Promise<RecentlyRedrawn> {
   const { data, error } = await supabase
     .from("redistricted_districts")
     .select("district_type, district_number")
-    .eq("state", "WA")
+    .eq("state", ACTIVE_STATE.abbr)
     .gte("changed_date", cutoffStr);
 
   const result: RecentlyRedrawn = { congressional: [], house: [], senate: [] };
