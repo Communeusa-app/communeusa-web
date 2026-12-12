@@ -1,12 +1,13 @@
 import { partyLabel } from "@/lib/party";
 import { termEndFallback } from "@/lib/term";
 import Link from "next/link";
-import { getOfficialById, getVotingRecords, getCampaignFinance, getUpcomingElectionForOfficial, getOutsideMoneyForOfficial, getOfficialTerms, getOfficialBio, getExecutiveActions, getSponsoredLegislation, getCityVotes } from "@/app/actions/officials";
+import { getOfficialById, getVotingRecords, getCampaignFinance, getUpcomingElectionForOfficial, getOutsideMoneyForOfficial, getOfficialTerms, getOfficialBio, getExecutiveActions, getSponsoredLegislation, getCityVotes, getBillSponsorships } from "@/app/actions/officials";
 import type { OfficialTerm, OfficialBio } from "@/app/actions/officials";
 import type { OfficialProfile } from "@/app/actions/officials";
 import { VotingRecordsList } from "./VotingRecordsList";
 import { ExecutiveActionsList } from "./ExecutiveActionsList";
 import { SponsoredLegislationList, CityVotesList } from "./CityLegislation";
+import { SponsoredBillsList } from "./SponsoredBills";
 import { CampaignFinanceList } from "./CampaignFinanceList";
 import { OutsideMoney } from "@/components/OutsideMoney";
 import { CorrectionModal } from "@/components/CorrectionModal";
@@ -21,7 +22,7 @@ interface Props {
 
 export default async function OfficialPage({ params }: Props) {
   const { id } = await params;
-  const [official, votingRecords, executiveActions, campaignFinance, upcomingElectionDate, outsideMoney, terms, bio, sponsored, cityVotes] = await Promise.all([
+  const [official, votingRecords, executiveActions, campaignFinance, upcomingElectionDate, outsideMoney, terms, bio, sponsored, cityVotes, billSponsorships] = await Promise.all([
     getOfficialById(id),
     getVotingRecords(id),
     getExecutiveActions(id),
@@ -32,6 +33,7 @@ export default async function OfficialPage({ params }: Props) {
     getOfficialBio(id),
     getSponsoredLegislation(id),
     getCityVotes(id),
+    getBillSponsorships(id),
   ]);
 
   const fields = official ? profileFields(official) : null;
@@ -177,6 +179,12 @@ export default async function OfficialPage({ params }: Props) {
                 No signed or vetoed bills on file yet. The Governor signs or vetoes bills instead of voting on them.
               </p>
             )}
+          </Section>
+        )}
+
+        {official.level === "state" && billSponsorships.length > 0 && (
+          <Section title="Sponsored Bills">
+            <SponsoredBillsList bills={billSponsorships} />
           </Section>
         )}
 
