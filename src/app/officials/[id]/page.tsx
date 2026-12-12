@@ -1,4 +1,4 @@
-import { partyLabel } from "@/lib/party";
+import { partyLine } from "@/lib/party";
 import { termEndFallback } from "@/lib/term";
 import Link from "next/link";
 import { getOfficialById, getVotingRecords, getCampaignFinance, getUpcomingElectionForOfficial, getOutsideMoneyForOfficial, getOfficialTerms, getOfficialBio, getExecutiveActions, getSponsoredLegislation, getCityVotes, getBillSponsorships } from "@/app/actions/officials";
@@ -76,7 +76,7 @@ export default async function OfficialPage({ params }: Props) {
         {/* ── Profile header ──────────────────────────────────────── */}
         <div className="rounded-2xl border border-line bg-surface px-6 py-6">
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <PartyBadge party={official.party} />
+            <PartyBadge party={official.party} level={official.level} officeTitle={official.office_title} />
             {official.appointed_or_elected?.trim().toLowerCase() === "appointed" && (
               <span className="inline-flex items-center rounded-full border border-fg/25 px-2.5 py-0.5 text-xs font-semibold text-fg">
                 Appointed
@@ -497,8 +497,9 @@ function ExternalLink({ href, label }: { href: string; label: string }) {
   );
 }
 
-function PartyBadge({ party }: { party: OfficialProfile["party"] }) {
-  const normalized = party?.trim() === "Democrat" ? "Democratic" : partyLabel(party);
+function PartyBadge({ party, level, officeTitle }: { party: OfficialProfile["party"]; level?: string | null; officeTitle?: string | null }) {
+  const normalized = party?.trim() === "Democrat" ? "Democratic" : party?.trim() ?? "";
+  const text = partyLine(normalized, { level, office_title: officeTitle });
   const styles: Record<string, string> = {
     Democratic: "bg-brand-primary/10 text-fg dark:bg-brand-primary/25",
     Republican: "bg-brand-red/15 text-brand-red dark:bg-brand-red/20",
@@ -506,7 +507,7 @@ function PartyBadge({ party }: { party: OfficialProfile["party"] }) {
   const cls = styles[normalized] ?? "bg-fg/5 text-muted";
   return (
     <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${cls}`}>
-      {normalized}
+      {text}
     </span>
   );
 }

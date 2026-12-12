@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getCountyPanelData } from "@/app/actions/officials";
 import type { CountyPanelData, Official } from "@/app/actions/officials";
-import { partyClass, partyLabel } from "@/lib/party";
+import { partyClass, partyLine } from "@/lib/party";
 import { termEndShort } from "@/lib/term";
 import { ACTIVE_STATE } from "@/lib/stateConfig";
 
@@ -255,7 +255,7 @@ function OfficialRow({ o, onOpen }: { o: Official; onOpen: () => void }) {
           </p>
           <p className="mt-0.5 text-sm font-semibold text-fg truncate">{o.official_name}</p>
           <p className={`mt-0.5 text-xs ${partyClass(o.party)}`}>
-            {partyLabel(o.party)}
+            {partyLine(o.party, { level: "county", office_title: o.office_title })}
             {o.appointed_or_elected?.trim().toLowerCase() === "appointed" ? " · Appointed" : ""}
             {` · ${termEndShort(o.term_end, o.appointed_or_elected)}`}
           </p>

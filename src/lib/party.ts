@@ -25,3 +25,28 @@ export function partyClass(party: string | null | undefined): string {
   if (g === "republican") return "text-brand-red";
   return "text-muted";
 }
+
+/** Offices Washington law makes nonpartisan: every city and town office, the Superintendent of Public
+ *  Instruction, and judicial offices (RCW 29A.52.231). County offices are partisan unless a county charter says
+ *  otherwise, and we do not record which, so a county office is never labelled nonpartisan here. */
+export function isNonpartisanOffice(level: string | null | undefined, officeTitle: string | null | undefined): boolean {
+  if (level?.trim().toLowerCase() === "city") return true;
+  const t = officeTitle?.toLowerCase() ?? "";
+  return t.includes("superintendent of public instruction") || /\b(judge|justice)\b/.test(t);
+}
+
+/** The text for an official's party line. A party the official has is always shown (with a small note when the
+ *  office itself is nonpartisan, since that party is their own stated affiliation and not a ballot label).
+ *  With no party: "Nonpartisan office" where the law makes the office nonpartisan, otherwise "No party listed".
+ *  "No party preference" (what a candidate files in a partisan race) is shown as recorded. */
+export function partyLine(
+  party: string | null | undefined,
+  office: { level?: string | null; office_title?: string | null } = {},
+): string {
+  const raw = party?.trim() ?? "";
+  const labelledNonpartisan = /^nonpartisan$/i.test(raw);
+  const stated = labelledNonpartisan ? "" : raw;
+  const nonpartisan = labelledNonpartisan || isNonpartisanOffice(office.level, office.office_title);
+  if (stated) return nonpartisan ? `${stated} · nonpartisan office` : stated;
+  return nonpartisan ? "Nonpartisan office" : NO_PARTY_LABEL;
+}
