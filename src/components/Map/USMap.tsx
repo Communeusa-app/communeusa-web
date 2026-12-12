@@ -5,6 +5,7 @@ import * as d3 from "d3";
 import * as topojson from "topojson-client";
 import type { DistrictType, DistrictOfficialMap, DistrictRep, RecentlyRedrawn } from "@/app/actions/districts";
 import { ACTIVE_STATE } from "@/lib/stateConfig";
+import { partyGroup, partyLabel, type PartyGroup } from "@/lib/party";
 
 const STATES_URL   = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
 const COUNTIES_URL = "https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json";
@@ -34,8 +35,11 @@ const FILL_HOVER           = "#185FA5";
 const FILL_MUTED           = "#D3D1C7";
 const FILL_HIGHLIGHT_LIGHT = "#E24B4A";
 const FILL_HIGHLIGHT_DARK  = "#185FA5";
-const DISTRICT_FILL        = "rgba(24,95,165,0.14)";
-const DISTRICT_FILL_HOVER  = "rgba(24,95,165,0.38)";
+// District fills by party of the sitting representative(s). Split House districts use the striped pattern.
+const PARTY_FILL: Record<PartyGroup, string> = { democratic: "#185FA5", republican: "#E24B4A", other: "#B4B2A9" };
+const SPLIT_FILL           = "url(#party-split)";
+const DISTRICT_OPACITY     = 0.62;
+const DISTRICT_OPACITY_HOVER = 0.92;
 const STROKE               = "#ffffff";
 const WIDTH                = 960;
 const HEIGHT               = 600;
@@ -132,7 +136,11 @@ export function USMap({
   useEffect(() => { onStateResetRef.current = onStateReset; });
   useEffect(() => { onCountyClickRef.current = onCountyClick; });
   useEffect(() => { districtTypeRef.current = districtType ?? null; }, [districtType]);
-  useEffect(() => { districtOfficialsRef.current = districtOfficials ?? null; }, [districtOfficials]);
+  useEffect(() => {
+    districtOfficialsRef.current = districtOfficials ?? null;
+    // colors depend on who holds each seat, so redraw an open district layer when that data arrives
+    if (districtTypeRef.current) updateDistrictRef.current?.(districtTypeRef.current);
+  }, [districtOfficials]);
   useEffect(() => {
     recentlyRedrawnRef.current = recentlyRedrawn
       ? {
@@ -162,6 +170,12 @@ export function USMap({
     // (at 1300 the Aleutians were clipped at the left edge).
     const projection = d3.geoAlbersUsa().scale(1150).translate([WIDTH / 2 + 33, HEIGHT / 2 - 5]);
     const pathGen    = d3.geoPath().projection(projection);
+
+    const defs = svg.append("defs");
+    const split = defs.append("pattern").attr("id", "party-split").attr("patternUnits", "userSpaceOnUse")
+      .attr("width", 8).attr("height", 8).attr("patternTransform", "rotate(45)");
+    split.append("rect").attr("width", 4).attr("height", 8).attr("fill", PARTY_FILL.democratic);
+    split.append("rect").attr("x", 4).attr("width", 4).attr("height", 8).attr("fill", PARTY_FILL.republican);
 
     const zoomGroup      = svg.append("g");
     const statesLayer    = zoomGroup.append("g");
@@ -230,6 +244,14 @@ export function USMap({
       return officials.house[num] ?? [];
     }
 
+    function districtFill(feature: GeoJSON.Feature, type: DistrictType): string {
+      const groups = new Set(getDistrictReps(feature, type).map((r) => partyGroup(r.party)));
+      if (groups.has("democratic") && groups.has("republican")) return SPLIT_FILL;
+      if (groups.has("democratic")) return PARTY_FILL.democratic;
+      if (groups.has("republican")) return PARTY_FILL.republican;
+      return PARTY_FILL.other;
+    }
+
     function relPos(ev: MouseEvent) {
       const r = containerEl!.getBoundingClientRect();
       return { x: ev.clientX - r.left, y: ev.clientY - r.top };
@@ -270,7 +292,8 @@ export function USMap({
         .selectAll<SVGPathElement, GeoJSON.Feature>("path")
         .data(geoData.features)
         .join("path")
-        .attr("fill", DISTRICT_FILL)
+        .attr("fill", (d) => districtFill(d, type))
+        .attr("fill-opacity", DISTRICT_OPACITY)
         .attr("stroke", STROKE)
         .attr("stroke-width", 1.5)
         .attr("stroke-linejoin", "round")
@@ -281,18 +304,18 @@ export function USMap({
         .attr("opacity", 0)
         .attr("d", (d) => pathGen(d) ?? "")
         .on("mouseenter", function (ev, d) {
-          d3.select(this).transition().duration(120).attr("fill", DISTRICT_FILL_HOVER);
+          d3.select(this).transition().duration(120).attr("fill-opacity", DISTRICT_OPACITY_HOVER);
           const props   = d.properties ?? {};
           const title   = (props.NAMELSAD as string) ?? getDistrictNum(d, type);
           const reps    = getDistrictReps(d, type);
-          const repNames = reps.length ? reps.map((r) => r.name) : ["No representative on file"];
+          const repNames = reps.length ? reps.map((r) => `${r.name} · ${partyLabel(r.party)}`) : ["No representative on file"];
           setDistrictTooltip({ ...relPos(ev), title, reps: repNames });
         })
         .on("mousemove", (ev) => {
           setDistrictTooltip((prev) => prev ? { ...prev, ...relPos(ev) } : null);
         })
         .on("mouseleave", function () {
-          d3.select(this).transition().duration(120).attr("fill", DISTRICT_FILL);
+          d3.select(this).transition().duration(120).attr("fill-opacity", DISTRICT_OPACITY);
           setDistrictTooltip(null);
         })
         .on("click", (_, d) => {
@@ -576,6 +599,31 @@ export function USMap({
           {countyTooltip.name} County
         </div>
       )}
+
+      {/* District legend with seat counts */}
+      {districtType && inStateView && districtOfficials && (() => {
+        const seats: DistrictRep[] =
+          districtType === "congressional" ? Object.values(districtOfficials.congressional)
+          : districtType === "senate" ? Object.values(districtOfficials.senate)
+          : Object.values(districtOfficials.house).flat();
+        const count = (g: PartyGroup) => seats.filter((r) => partyGroup(r.party) === g).length;
+        const label = districtType === "congressional" ? "U.S. House seats" : districtType === "senate" ? "State Senate seats" : "State House seats";
+        const hasSplit = districtType === "house"
+          && Object.values(districtOfficials.house).some((rs) => new Set(rs.map((r) => partyGroup(r.party))).size > 1);
+        return (
+          <div className="pointer-events-none absolute bottom-3 left-3 rounded-xl border border-line bg-surface/95 px-3 py-2 text-xs shadow-sm">
+            <p className="font-semibold text-fg">{label}</p>
+            <p className="mt-1 flex items-center gap-1.5 text-muted"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: PARTY_FILL.democratic }} />Democratic {count("democratic")}</p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-muted"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: PARTY_FILL.republican }} />Republican {count("republican")}</p>
+            {count("other") > 0 && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-muted"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: PARTY_FILL.other }} />Other or none listed {count("other")}</p>
+            )}
+            {hasSplit && (
+              <p className="mt-0.5 flex items-center gap-1.5 text-muted"><span className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: "repeating-linear-gradient(45deg, #185FA5 0 3px, #E24B4A 3px 6px)" }} />Striped: split between parties</p>
+            )}
+          </div>
+        );
+      })()}
 
       {/* District hover tooltip */}
       {districtTooltip && (
