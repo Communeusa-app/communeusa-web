@@ -7,11 +7,21 @@ export function partyLabel(party: string | null | undefined): string {
   return trimmed ? trimmed : NO_PARTY_LABEL;
 }
 
-/** Text color for a party name. The data spells it "Democratic" (Open States and Congress style) in most places
- *  and "Democrat" in a few, so both are accepted. Every other party, and no party, stays neutral. */
-export function partyClass(party: string | null | undefined): string {
+export type PartyGroup = "democratic" | "republican" | "other";
+
+/** Groups a party name for coloring. The data spells it "Democratic" in most places and "Democrat" in a few,
+ *  so both are accepted. Every other party, and no party, is "other" and stays neutral. */
+export function partyGroup(party: string | null | undefined): PartyGroup {
   const p = party?.trim().toLowerCase();
-  if (p === "democratic" || p === "democrat") return "text-brand-primary dark:text-brand-light-blue";
-  if (p === "republican") return "text-brand-red";
+  if (p === "democratic" || p === "democrat") return "democratic";
+  if (p === "republican") return "republican";
+  return "other";
+}
+
+/** Text color for a party name. */
+export function partyClass(party: string | null | undefined): string {
+  const g = partyGroup(party);
+  if (g === "democratic") return "text-brand-primary dark:text-brand-light-blue";
+  if (g === "republican") return "text-brand-red";
   return "text-muted";
 }

@@ -4,7 +4,7 @@ import { supabase } from "@/lib/supabase";
 import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 export type DistrictType = "congressional" | "house" | "senate";
-export type DistrictRep = { id: string; name: string };
+export type DistrictRep = { id: string; name: string; party: string | null };
 
 export interface DistrictOfficialMap {
   congressional: Record<string, DistrictRep>;
@@ -22,7 +22,7 @@ function extractDistrictNumber(district: string | null): string | null {
 export async function getDistrictOfficials(): Promise<DistrictOfficialMap> {
   const { data, error } = await supabase
     .from("officials")
-    .select("id, official_name, office_title, district, level")
+    .select("id, official_name, office_title, district, level, party")
     .eq("is_active", true)
     .in("level", ["federal", "state"]);
 
@@ -35,7 +35,7 @@ export async function getDistrictOfficials(): Promise<DistrictOfficialMap> {
   for (const row of data) {
     const num = extractDistrictNumber(row.district as string | null);
     if (!num) continue;
-    const rep: DistrictRep = { id: row.id as string, name: row.official_name as string };
+    const rep: DistrictRep = { id: row.id as string, name: row.official_name as string, party: (row.party as string | null) ?? null };
     const title = (row.office_title as string) ?? "";
 
     if (title === "U.S. Representative") {
