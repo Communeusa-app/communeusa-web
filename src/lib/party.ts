@@ -29,8 +29,17 @@ export function partyClass(party: string | null | undefined): string {
 /** Offices Washington law makes nonpartisan: every city and town office, the Superintendent of Public
  *  Instruction, and judicial offices (RCW 29A.52.231). County offices are partisan unless a county charter says
  *  otherwise, and we do not record which, so a county office is never labelled nonpartisan here. */
-export function isNonpartisanOffice(level: string | null | undefined, officeTitle: string | null | undefined): boolean {
+/** Charter counties whose charter makes every elected county office nonpartisan. Add a county only after
+ *  checking its charter. King: all elected offices since the 2008 charter amendment, the prosecutor since 2018. */
+const NONPARTISAN_CHARTER_COUNTIES = new Set(["king"]);
+
+export function isNonpartisanOffice(
+  level: string | null | undefined,
+  officeTitle: string | null | undefined,
+  county?: string | null,
+): boolean {
   if (level?.trim().toLowerCase() === "city") return true;
+  if (level?.trim().toLowerCase() === "county" && county && NONPARTISAN_CHARTER_COUNTIES.has(county.trim().toLowerCase())) return true;
   const t = officeTitle?.toLowerCase() ?? "";
   return t.includes("superintendent of public instruction") || /\b(judge|justice)\b/.test(t);
 }
@@ -41,12 +50,12 @@ export function isNonpartisanOffice(level: string | null | undefined, officeTitl
  *  "No party preference" (what a candidate files in a partisan race) is shown as recorded. */
 export function partyLine(
   party: string | null | undefined,
-  office: { level?: string | null; office_title?: string | null } = {},
+  office: { level?: string | null; office_title?: string | null; county?: string | null } = {},
 ): string {
   const raw = party?.trim() ?? "";
   const labelledNonpartisan = /^nonpartisan$/i.test(raw);
   const stated = labelledNonpartisan ? "" : raw;
-  const nonpartisan = labelledNonpartisan || isNonpartisanOffice(office.level, office.office_title);
+  const nonpartisan = labelledNonpartisan || isNonpartisanOffice(office.level, office.office_title, office.county);
   if (stated) return nonpartisan ? `${stated} · nonpartisan office` : stated;
   return nonpartisan ? "Nonpartisan office" : NO_PARTY_LABEL;
 }

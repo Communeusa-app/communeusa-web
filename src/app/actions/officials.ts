@@ -85,6 +85,8 @@ export interface Official {
   office_title: string | null;
   official_name: string;
   party: string | null;
+  level: string;
+  term_start: string | null;
   term_end: string | null;
   appointed_or_elected: string | null;
   /** Only set by queries that select it (county panel legislators and House members). */
@@ -292,7 +294,7 @@ export async function getFederalOfficials(stateAbbr: string): Promise<Official[]
 
   const { data, error } = await supabase
     .from("officials")
-    .select("id, office_title, official_name, party, term_end, appointed_or_elected")
+    .select("id, office_title, official_name, party, level, term_start, term_end, appointed_or_elected")
     .eq("level", "federal")
     .eq("state_id", state.id)
     .eq("is_active", true)
@@ -484,7 +486,7 @@ export async function getCityOfficials(cityName: string): Promise<Official[]> {
 
   const { data, error } = await supabase
     .from("officials")
-    .select("id, office_title, official_name, party, term_end, appointed_or_elected")
+    .select("id, office_title, official_name, party, level, term_start, term_end, appointed_or_elected")
     .eq("municipality_id", municipality.id)
     .eq("level", "city")
     .eq("is_active", true)
@@ -522,7 +524,7 @@ export async function getOfficialsByCounty(
 
   const { data, error } = await supabase
     .from("officials")
-    .select("id, office_title, official_name, party, term_end, appointed_or_elected")
+    .select("id, office_title, official_name, party, level, term_start, term_end, appointed_or_elected")
     .eq("level", "county")
     .eq("county_id", county.id)
     .eq("is_active", true)
@@ -579,7 +581,7 @@ export async function getCountyPanelData(countyName: string): Promise<CountyPane
   if (countyError) console.error("getCountyPanelData (county lookup):", countyError.message);
   if (!county) return empty;
 
-  const cols = "id, office_title, official_name, party, term_end, appointed_or_elected";
+  const cols = "id, office_title, official_name, party, level, term_start, term_end, appointed_or_elected";
 
   const [federalRows, districtRows, stateRows, countyOfficials, munis] = await Promise.all([
     supabase

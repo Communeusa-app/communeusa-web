@@ -12,3 +12,18 @@ export function termEndShort(termEnd: string | null | undefined, appointedOrElec
   if (termEnd?.trim()) return `until ${termEnd.trim()}`;
   return appointedOrElected?.trim().toLowerCase() === "appointed" ? "appointed, no end date on record" : "end date not on record";
 }
+
+/** One consistent line for lists: how the person got the seat, then the term. Every official gets the same
+ *  shape, e.g. "Elected · Jan 2026 to Dec 2029", "Appointed · term dates not on record". */
+export function termLine(
+  termStart: string | null | undefined,
+  termEnd: string | null | undefined,
+  appointedOrElected: string | null | undefined,
+): string {
+  const how = appointedOrElected?.trim().toLowerCase();
+  const role = how === "appointed" ? "Appointed" : how === "elected" ? "Elected" : null;
+  const start = termStart?.trim();
+  const end = termEnd?.trim();
+  const dates = start && end ? `${start} to ${end}` : end ? `until ${end}` : start ? `since ${start}` : "term dates not on record";
+  return role ? `${role} · ${dates}` : `${dates[0].toUpperCase()}${dates.slice(1)}`;
+}
