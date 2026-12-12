@@ -29,9 +29,47 @@ export function partyClass(party: string | null | undefined): string {
 /** Offices Washington law makes nonpartisan: every city and town office, the Superintendent of Public
  *  Instruction, and judicial offices (RCW 29A.52.231). County offices are partisan unless a county charter says
  *  otherwise, and we do not record which, so a county office is never labelled nonpartisan here. */
-/** Charter counties whose charter makes every elected county office nonpartisan. Add a county only after
- *  checking its charter. King: all elected offices since the 2008 charter amendment, the prosecutor since 2018. */
-const NONPARTISAN_CHARTER_COUNTIES = new Set(["king"]);
+type CountyOffice = "assessor" | "auditor" | "clerk" | "prosecutor" | "sheriff" | "treasurer" | "board" | "executive";
+
+function countyOfficeKinds(title: string | null | undefined): CountyOffice[] {
+  const t = title?.toLowerCase() ?? "";
+  const kinds: CountyOffice[] = [];
+  if (/assessor/.test(t)) kinds.push("assessor");
+  if (/auditor/.test(t)) kinds.push("auditor");
+  if (/\bclerk\b/.test(t)) kinds.push("clerk");
+  if (/prosecut/.test(t)) kinds.push("prosecutor");
+  if (/sheriff/.test(t)) kinds.push("sheriff");
+  if (/treasur/.test(t)) kinds.push("treasurer");
+  if (/commissioner|council/.test(t)) kinds.push("board");
+  if (/\bexecutive\b/.test(t)) kinds.push("executive");
+  return kinds;
+}
+
+/** County offices that are nonpartisan. In the 32 non-charter counties every county office is partisan
+ *  (RCW 29A.04.110), so they never appear here. Each of the seven charter counties sets its own rules, and an
+ *  entry is added only for an office whose nonpartisan status has been checked against a source:
+ *  - King: all elected offices (2008 charter amendment; prosecutor by amendment for 2018).
+ *  - Clark: all elected offices (charter amendment, November 2021).
+ *  - Snohomish: treasurer, auditor, assessor, sheriff, clerk.
+ *  - San Juan: council, assessor-treasurer, auditor, sheriff.
+ *  - Pierce and Clallam: prosecuting attorney (charter amendments, 2020 and 2021).
+ *  Whatcom, and the other offices in Pierce, Clallam, Snohomish and San Juan, are not confirmed yet and
+ *  stay unlabelled rather than guessed. */
+const NONPARTISAN_COUNTY_OFFICES: Record<string, "all" | CountyOffice[]> = {
+  king: "all",
+  clark: "all",
+  snohomish: ["treasurer", "auditor", "assessor", "sheriff", "clerk"],
+  "san juan": ["board", "assessor", "treasurer", "auditor", "sheriff"],
+  pierce: ["prosecutor"],
+  clallam: ["prosecutor"],
+};
+
+function isNonpartisanCountyOffice(county: string | null | undefined, title: string | null | undefined): boolean {
+  const rule = county ? NONPARTISAN_COUNTY_OFFICES[county.trim().toLowerCase()] : undefined;
+  if (!rule) return false;
+  if (rule === "all") return true;
+  return countyOfficeKinds(title).some((k) => rule.includes(k));
+}
 
 export function isNonpartisanOffice(
   level: string | null | undefined,
@@ -39,7 +77,7 @@ export function isNonpartisanOffice(
   county?: string | null,
 ): boolean {
   if (level?.trim().toLowerCase() === "city") return true;
-  if (level?.trim().toLowerCase() === "county" && county && NONPARTISAN_CHARTER_COUNTIES.has(county.trim().toLowerCase())) return true;
+  if (level?.trim().toLowerCase() === "county" && isNonpartisanCountyOffice(county, officeTitle)) return true;
   const t = officeTitle?.toLowerCase() ?? "";
   return t.includes("superintendent of public instruction") || /\b(judge|justice)\b/.test(t);
 }
