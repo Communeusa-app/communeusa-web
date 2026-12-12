@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { USMap } from "./USMap";
 import { CountyPanel } from "./CountyPanel";
 import { AddressResultsPanel } from "./AddressResultsPanel";
@@ -17,7 +17,10 @@ const MAP_KEY = "communeusa_map";
 type LayerMode = "counties" | "districts";
 const DISTRICT_LABELS: Record<DistrictType, string> = { congressional: "Congressional", house: "State House", senate: "State Senate" };
 
-function readSaved(): { state?: string; county?: string; fromAddress?: boolean } {
+/** Everything about the map view that should survive opening a profile and coming back. */
+interface SavedMap { state?: string; county?: string; fromAddress?: boolean; mode?: "districts"; district?: DistrictType }
+
+function readSaved(): SavedMap {
   try {
     return JSON.parse(sessionStorage.getItem(MAP_KEY) || "{}");
   } catch {
@@ -25,7 +28,7 @@ function readSaved(): { state?: string; county?: string; fromAddress?: boolean }
   }
 }
 
-function writeSaved(next: { state?: string; county?: string; fromAddress?: boolean }) {
+function writeSaved(next: SavedMap) {
   try {
     if (!next.state && !next.county) sessionStorage.removeItem(MAP_KEY);
     else sessionStorage.setItem(MAP_KEY, JSON.stringify(next));
@@ -45,14 +48,32 @@ export function USMapSection({ initialState }: Props) {
 
   // Counties / Districts toggle, shown once the map is zoomed into a state.
   const [inState, setInState] = useState(false);
+  const wasInStateRef = useRef(false);
   const [layerMode, setLayerMode] = useState<LayerMode>("counties");
   const [districtSubType, setDistrictSubType] = useState<DistrictType>("congressional");
   const [districtOfficials, setDistrictOfficials] = useState<DistrictOfficialMap | null>(null);
   const [recentlyRedrawn, setRecentlyRedrawn] = useState<RecentlyRedrawn | null>(null);
   const [loadingOfficials, setLoadingOfficials] = useState(false);
 
+  // Fetch who holds each district seat, once.
+  const loadDistrictData = useCallback(async () => {
+    if (districtOfficials || loadingOfficials) return;
+    setLoadingOfficials(true);
+    try {
+      const [officials, redrawn] = await Promise.all([getDistrictOfficials(), getRedistrictedDistricts()]);
+      setDistrictOfficials(officials);
+      setRecentlyRedrawn(redrawn);
+    } finally {
+      setLoadingOfficials(false);
+    }
+  }, [districtOfficials, loadingOfficials]);
+
   const handleLayerModeChange = useCallback(async (mode: LayerMode) => {
     setLayerMode(mode);
+    // Remember the view so coming back from a profile reopens it.
+    const saved = readSaved();
+    if (mode === "districts") writeSaved({ ...saved, mode: "districts", district: districtSubType });
+    else { const { mode: _m, district: _d, ...rest } = saved; void _m; void _d; writeSaved(rest); }
     if (mode === "districts") {
       // Counties are hidden in this view, so close any open county panel and clear its highlight.
       if (selectedCounty) {
@@ -62,18 +83,9 @@ export function USMapSection({ initialState }: Props) {
         setSelectedCounty(null);
         window.dispatchEvent(new CustomEvent("communeusa:county-highlight", { detail: { county: null } }));
       }
-      if (!districtOfficials && !loadingOfficials) {
-        setLoadingOfficials(true);
-        try {
-          const [officials, redrawn] = await Promise.all([getDistrictOfficials(), getRedistrictedDistricts()]);
-          setDistrictOfficials(officials);
-          setRecentlyRedrawn(redrawn);
-        } finally {
-          setLoadingOfficials(false);
-        }
-      }
+      await loadDistrictData();
     }
-  }, [selectedCounty, districtOfficials, loadingOfficials]);
+  }, [selectedCounty, districtSubType, loadDistrictData]);
 
   // Coming back from a profile: reopen the same state and county.
   useEffect(() => {
@@ -85,7 +97,14 @@ export function USMapSection({ initialState }: Props) {
       if (!saved.fromAddress) setSelectedCounty(saved.county);
       setStartCounty(saved.county);
     }
+    // Coming back from a representative's page: reopen the Districts view and the layer that was showing.
+    if (saved.state && saved.mode === "districts") {
+      setLayerMode("districts");
+      setDistrictSubType(saved.district ?? "congressional");
+      void loadDistrictData();
+    }
     setReady(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialState]);
 
   // An address lookup drives the map: zoom to the state, highlight the county, list the officials.
@@ -139,7 +158,7 @@ export function USMapSection({ initialState }: Props) {
                       {(["congressional", "house", "senate"] as DistrictType[]).map((type) => (
                         <button
                           key={type}
-                          onClick={() => setDistrictSubType(type)}
+                          onClick={() => { setDistrictSubType(type); writeSaved({ ...readSaved(), mode: "districts", district: type }); }}
                           className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
                             districtSubType === type ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
                           }`}
@@ -159,7 +178,17 @@ export function USMapSection({ initialState }: Props) {
               <USMap
                 initialState={startState}
                 initialCounty={startCounty}
-                onStateViewChange={(v) => { setInState(v); if (!v) setLayerMode("counties"); }}
+                onStateViewChange={(v) => {
+                  setInState(v);
+                  // The map first reports "not in a state" while it loads. Only a real zoom out resets the view.
+                  if (!v && wasInStateRef.current) {
+                    setLayerMode("counties");
+                    const { mode: _m, district: _d, ...rest } = readSaved();
+                    void _m; void _d;
+                    writeSaved(rest);
+                  }
+                  wasInStateRef.current = v;
+                }}
                 districtType={layerMode === "districts" ? districtSubType : null}
                 districtOfficials={districtOfficials ?? undefined}
                 recentlyRedrawn={recentlyRedrawn ?? undefined}
