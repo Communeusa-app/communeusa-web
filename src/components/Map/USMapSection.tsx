@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { USMap } from "./USMap";
 import { CountyPanel } from "./CountyPanel";
 import { AddressResultsPanel } from "./AddressResultsPanel";
 import { ADDRESS_RESULT_EVENT, clearLookupSession, type AddressResult } from "@/lib/lookup";
+import { getDistrictOfficials, getRedistrictedDistricts } from "@/app/actions/districts";
+import type { DistrictType, DistrictOfficialMap, RecentlyRedrawn } from "@/app/actions/districts";
 
 interface Props {
   initialState?: string;
 }
 
 const MAP_KEY = "communeusa_map";
+
+type LayerMode = "counties" | "districts";
+const DISTRICT_LABELS: Record<DistrictType, string> = { congressional: "Congressional", house: "State House", senate: "State Senate" };
 
 function readSaved(): { state?: string; county?: string; fromAddress?: boolean } {
   try {
@@ -37,6 +42,38 @@ export function USMapSection({ initialState }: Props) {
   const [startCounty, setStartCounty] = useState<string | undefined>(undefined);
   // Officials for a typed address, shown beside the map in place of a county panel.
   const [addressResult, setAddressResult] = useState<AddressResult | null>(null);
+
+  // Counties / Districts toggle, shown once the map is zoomed into a state.
+  const [inState, setInState] = useState(false);
+  const [layerMode, setLayerMode] = useState<LayerMode>("counties");
+  const [districtSubType, setDistrictSubType] = useState<DistrictType>("congressional");
+  const [districtOfficials, setDistrictOfficials] = useState<DistrictOfficialMap | null>(null);
+  const [recentlyRedrawn, setRecentlyRedrawn] = useState<RecentlyRedrawn | null>(null);
+  const [loadingOfficials, setLoadingOfficials] = useState(false);
+
+  const handleLayerModeChange = useCallback(async (mode: LayerMode) => {
+    setLayerMode(mode);
+    if (mode === "districts") {
+      // Counties are hidden in this view, so close any open county panel and clear its highlight.
+      if (selectedCounty) {
+        const { county: _county, ...rest } = readSaved();
+        void _county;
+        writeSaved(rest);
+        setSelectedCounty(null);
+        window.dispatchEvent(new CustomEvent("communeusa:county-highlight", { detail: { county: null } }));
+      }
+      if (!districtOfficials && !loadingOfficials) {
+        setLoadingOfficials(true);
+        try {
+          const [officials, redrawn] = await Promise.all([getDistrictOfficials(), getRedistrictedDistricts()]);
+          setDistrictOfficials(officials);
+          setRecentlyRedrawn(redrawn);
+        } finally {
+          setLoadingOfficials(false);
+        }
+      }
+    }
+  }, [selectedCounty, districtOfficials, loadingOfficials]);
 
   // Coming back from a profile: reopen the same state and county.
   useEffect(() => {
@@ -81,10 +118,51 @@ export function USMapSection({ initialState }: Props) {
         <div className="flex items-start gap-4">
           {/* Map shrinks slightly when panel is open */}
           <div className="flex-1 min-w-0">
+            {inState && (
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <div className="flex gap-0.5 p-0.5 rounded-xl bg-fg/5">
+                  {(["counties", "districts"] as LayerMode[]).map((mode) => (
+                    <button
+                      key={mode}
+                      onClick={() => handleLayerModeChange(mode)}
+                      className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                        layerMode === mode ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+                      }`}
+                    >
+                      {mode === "counties" ? "Counties" : "Districts"}
+                    </button>
+                  ))}
+                </div>
+                {layerMode === "districts" && (
+                  <>
+                    <div className="flex gap-0.5 p-0.5 rounded-xl bg-fg/5">
+                      {(["congressional", "house", "senate"] as DistrictType[]).map((type) => (
+                        <button
+                          key={type}
+                          onClick={() => setDistrictSubType(type)}
+                          className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${
+                            districtSubType === type ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+                          }`}
+                        >
+                          {DISTRICT_LABELS[type]}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted">
+                      {loadingOfficials ? "Loading…" : "Click a district to view its representative"}
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
             {ready ? (
               <USMap
                 initialState={startState}
                 initialCounty={startCounty}
+                onStateViewChange={(v) => { setInState(v); if (!v) setLayerMode("counties"); }}
+                districtType={layerMode === "districts" ? districtSubType : null}
+                districtOfficials={districtOfficials ?? undefined}
+                recentlyRedrawn={recentlyRedrawn ?? undefined}
                 onStateClick={(fipsId) => writeSaved({ ...readSaved(), state: fipsId })}
                 onStateReset={() => {
                   writeSaved({});

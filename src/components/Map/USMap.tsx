@@ -79,6 +79,8 @@ interface Props {
   onStateClick?:      (fipsId: string) => void;
   onStateReset?:      () => void;
   onCountyClick?:     (countyName: string) => void;
+  /** Called with true when the map zooms into a state and false when it zooms back out. */
+  onStateViewChange?: (inState: boolean) => void;
   districtType?:      DistrictType | null;
   districtOfficials?: DistrictOfficialMap;
   recentlyRedrawn?:   RecentlyRedrawn;
@@ -105,6 +107,7 @@ export function USMap({
   onStateClick,
   onStateReset,
   onCountyClick,
+  onStateViewChange,
   districtType,
   districtOfficials,
   recentlyRedrawn,
@@ -132,6 +135,9 @@ export function USMap({
   const [mapLoading,      setMapLoading]      = useState(true);
   const [mapError,        setMapError]        = useState<string | null>(null);
 
+  const onViewChangeRef = useRef(onStateViewChange);
+  useEffect(() => { onViewChangeRef.current = onStateViewChange; });
+  useEffect(() => { onViewChangeRef.current?.(inStateView); }, [inStateView]);
   useEffect(() => { onClickRef.current = onStateClick; });
   useEffect(() => { onStateResetRef.current = onStateReset; });
   useEffect(() => { onCountyClickRef.current = onCountyClick; });
