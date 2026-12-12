@@ -4,19 +4,13 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getCountyPanelData } from "@/app/actions/officials";
 import type { CountyPanelData, Official } from "@/app/actions/officials";
-import { partyLabel } from "@/lib/party";
+import { partyClass, partyLabel } from "@/lib/party";
 import { termEndShort } from "@/lib/term";
 import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 interface Props {
   countyName: string;
   onClose: () => void;
-}
-
-function partyClass(party: string | null) {
-  if (party === "Democrat") return "text-brand-primary dark:text-brand-light-blue";
-  if (party === "Republican") return "text-brand-red";
-  return "text-muted";
 }
 
 export function CountyPanel({ countyName, onClose }: Props) {

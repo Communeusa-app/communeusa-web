@@ -2,13 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { LEVEL_ORDER, markLookupNavigatedAway, type AddressResult, type Level, type Rep } from "@/lib/lookup";
-import { partyLabel } from "@/lib/party";
-
-function partyClass(party: string | null) {
-  if (party === "Democratic" || party === "Democrat") return "text-brand-primary dark:text-brand-light-blue";
-  if (party === "Republican") return "text-brand-red";
-  return "text-muted";
-}
+import { partyClass, partyLabel } from "@/lib/party";
 
 export function AddressResultsPanel({ result, onClose }: { result: AddressResult; onClose: () => void }) {
   const router = useRouter();
