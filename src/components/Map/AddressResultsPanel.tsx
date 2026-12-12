@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { LEVEL_ORDER, markLookupNavigatedAway, type AddressResult, type Level, type Rep } from "@/lib/lookup";
-import { partyClass, partyLabel } from "@/lib/party";
+import { partyClass, partyLine } from "@/lib/party";
 
 export function AddressResultsPanel({ result, onClose }: { result: AddressResult; onClose: () => void }) {
   const router = useRouter();
@@ -48,7 +48,7 @@ export function AddressResultsPanel({ result, onClose }: { result: AddressResult
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium uppercase tracking-wider text-muted">{rep.officeName}</p>
                     <p className="mt-0.5 truncate text-sm font-semibold text-fg">{rep.name}</p>
-                    <p className={`mt-0.5 text-xs ${partyClass(rep.party)}`}>{partyLabel(rep.party)}</p>
+                    <p className={`mt-0.5 text-xs ${partyClass(rep.party)}`}>{partyLine(rep.party, { level: rep.level, office_title: rep.officeName })}</p>
                   </div>
                 );
                 return (
