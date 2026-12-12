@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { getCountyPanelData } from "@/app/actions/officials";
 import type { CountyPanelData, Official } from "@/app/actions/officials";
 import { partyClass, partyLine } from "@/lib/party";
-import { termEndShort } from "@/lib/term";
+import { termLine } from "@/lib/term";
 import { ACTIVE_STATE } from "@/lib/stateConfig";
 
 interface Props {
@@ -126,7 +126,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
                 ? "Senators represent the whole state. House members listed here represent a district that includes part of this county."
                 : `Senators represent the whole state. House members are listed for all of ${ACTIVE_STATE.name}, since a county can span several districts.`}
             </p>
-            <OfficialList officials={data.federal} onOpen={open} />
+            <OfficialList officials={data.federal} onOpen={open} countyName={countyName} />
           </div>
         ) : tab === "state" ? (
           <div>
@@ -160,12 +160,12 @@ export function CountyPanel({ countyName, onClose }: Props) {
             </p>
             <OfficialList
               officials={!data.mapped || stateView === "statewide" ? data.state : stateView === "senate" ? data.legislators.senate : data.legislators.house}
-              onOpen={open}
+              onOpen={open} countyName={countyName}
             />
           </div>
         ) : tab === "county" ? (
           data.county.length ? (
-            <OfficialList officials={data.county} onOpen={open} />
+            <OfficialList officials={data.county} onOpen={open} countyName={countyName} />
           ) : (
             <p className="text-xs text-muted leading-relaxed">No county officials on record.</p>
           )
@@ -180,7 +180,7 @@ export function CountyPanel({ countyName, onClose }: Props) {
             <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
               City of {selectedCity.city} · {selectedCity.officials.length}
             </p>
-            <OfficialList officials={selectedCity.officials} onOpen={open} />
+            <OfficialList officials={selectedCity.officials} onOpen={open} countyName={countyName} />
           </div>
         ) : data.cities.length ? (
           <ul className="space-y-1">
@@ -212,11 +212,11 @@ export function CountyPanel({ countyName, onClose }: Props) {
 type Tab = "federal" | "state" | "county" | "cities";
 type StateView = "statewide" | "senate" | "house";
 
-function OfficialList({ officials, onOpen }: { officials: Official[]; onOpen: (id: string) => void }) {
+function OfficialList({ officials, onOpen, countyName }: { officials: Official[]; onOpen: (id: string) => void; countyName: string }) {
   return (
     <ul className="space-y-1">
       {officials.map((o) => (
-        <OfficialRow key={o.id} o={o} onOpen={() => onOpen(o.id)} />
+        <OfficialRow key={o.id} o={o} county={countyName} onOpen={() => onOpen(o.id)} />
       ))}
     </ul>
   );
@@ -240,7 +240,7 @@ function Chevron() {
   );
 }
 
-function OfficialRow({ o, onOpen }: { o: Official; onOpen: () => void }) {
+function OfficialRow({ o, county, onOpen }: { o: Official; county: string; onOpen: () => void }) {
   return (
     <li>
       <div
@@ -255,10 +255,9 @@ function OfficialRow({ o, onOpen }: { o: Official; onOpen: () => void }) {
           </p>
           <p className="mt-0.5 text-sm font-semibold text-fg truncate">{o.official_name}</p>
           <p className={`mt-0.5 text-xs ${partyClass(o.party)}`}>
-            {partyLine(o.party, { level: "county", office_title: o.office_title })}
-            {o.appointed_or_elected?.trim().toLowerCase() === "appointed" ? " · Appointed" : ""}
-            {` · ${termEndShort(o.term_end, o.appointed_or_elected)}`}
+            {partyLine(o.party, { level: o.level, office_title: o.office_title, county })}
           </p>
+          <p className="mt-0.5 text-xs text-muted">{termLine(o.term_start, o.term_end, o.appointed_or_elected)}</p>
         </div>
         <svg
           width="14"
