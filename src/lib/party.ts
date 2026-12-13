@@ -46,22 +46,20 @@ function countyOfficeKinds(title: string | null | undefined): CountyOffice[] {
 }
 
 /** County offices that are nonpartisan. In the 32 non-charter counties every county office is partisan
- *  (RCW 29A.04.110), so they never appear here. Each of the seven charter counties sets its own rules, and an
- *  entry is added only for an office whose nonpartisan status has been checked against a source:
- *  - King: all elected offices (2008 charter amendment; prosecutor by amendment for 2018).
- *  - Clark: all elected offices (charter amendment, November 2021).
- *  - Snohomish: treasurer, auditor, assessor, sheriff, clerk.
- *  - San Juan: council, assessor-treasurer, auditor, sheriff.
- *  - Pierce and Clallam: prosecuting attorney (charter amendments, 2020 and 2021).
- *  Whatcom, and the other offices in Pierce, Clallam, Snohomish and San Juan, are not confirmed yet and
- *  stay unlabelled rather than guessed. */
+ *  (RCW 29A.04.110), so they never appear here. Each of the seven charter counties sets its own rules.
+ *  King, Clark, Snohomish, San Juan and the Pierce and Clallam prosecutors were checked against published
+ *  sources (charter amendments, MRSC). The rest comes from certified results in our election data: where the
+ *  winner's ballot line carries no party at all, the office is nonpartisan; where it carries a party or
+ *  "No Party Preference", it is partisan. Whatcom's prosecutor and the Clallam commissioners, the Pierce
+ *  council, executive and (via "Assessor-Treasurer") treasurer-side offices follow the same test. */
 const NONPARTISAN_COUNTY_OFFICES: Record<string, "all" | CountyOffice[]> = {
   king: "all",
   clark: "all",
   snohomish: ["treasurer", "auditor", "assessor", "sheriff", "clerk"],
-  "san juan": ["board", "assessor", "treasurer", "auditor", "sheriff"],
-  pierce: ["prosecutor"],
-  clallam: ["prosecutor"],
+  "san juan": ["board", "assessor", "treasurer", "auditor", "sheriff", "clerk"],
+  pierce: ["assessor", "auditor", "prosecutor", "sheriff"],
+  clallam: ["assessor", "auditor", "prosecutor", "sheriff", "treasurer"],
+  whatcom: ["assessor", "auditor", "board", "executive", "sheriff", "treasurer"],
 };
 
 function isNonpartisanCountyOffice(county: string | null | undefined, title: string | null | undefined): boolean {
