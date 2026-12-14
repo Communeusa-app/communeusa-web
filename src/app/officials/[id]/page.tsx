@@ -76,7 +76,7 @@ export default async function OfficialPage({ params }: Props) {
         {/* ── Profile header ──────────────────────────────────────── */}
         <div className="rounded-2xl border border-line bg-surface px-6 py-6">
           <div className="flex flex-wrap items-center gap-2 mb-3">
-            <PartyBadge party={official.party} level={official.level} officeTitle={official.office_title} />
+            <PartyBadge party={official.party} level={official.level} officeTitle={official.office_title} county={official.level === "county" ? official.jurisdiction_name : null} />
             {official.appointed_or_elected?.trim().toLowerCase() === "appointed" && (
               <span className="inline-flex items-center rounded-full border border-fg/25 px-2.5 py-0.5 text-xs font-semibold text-fg">
                 Appointed
@@ -497,9 +497,9 @@ function ExternalLink({ href, label }: { href: string; label: string }) {
   );
 }
 
-function PartyBadge({ party, level, officeTitle }: { party: OfficialProfile["party"]; level?: string | null; officeTitle?: string | null }) {
+function PartyBadge({ party, level, officeTitle, county }: { party: OfficialProfile["party"]; level?: string | null; officeTitle?: string | null; county?: string | null }) {
   const normalized = party?.trim() === "Democrat" ? "Democratic" : party?.trim() ?? "";
-  const text = partyLine(normalized, { level, office_title: officeTitle });
+  const text = partyLine(normalized, { level, office_title: officeTitle, county });
   const styles: Record<string, string> = {
     Democratic: "bg-brand-primary/10 text-fg dark:bg-brand-primary/25",
     Republican: "bg-brand-red/15 text-brand-red dark:bg-brand-red/20",

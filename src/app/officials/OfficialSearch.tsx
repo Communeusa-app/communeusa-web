@@ -273,7 +273,7 @@ export function OfficialSearch() {
                           </p>
                         </div>
                         <p className={`font-mono text-[13px] ${partyClass(official.party ?? "")}`}>
-                          {partyLine(official.party, official)}
+                          {partyLine(official.party, { level: official.level, office_title: official.office_title, county: official.level === "county" ? official.jurisdiction_name : null })}
                         </p>
                       </div>
                       <span className="shrink-0 text-muted transition-colors group-hover:text-brand-primary dark:group-hover:text-brand-light-blue">
