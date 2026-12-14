@@ -53,8 +53,10 @@ function countyOfficeKinds(title: string | null | undefined): CountyOffice[] {
  *  - Snohomish: treasurer, auditor, assessor, sheriff, clerk.
  *  - San Juan: council, assessor-treasurer, auditor, sheriff.
  *  - Pierce and Clallam: prosecuting attorney (charter amendments, 2020 and 2021).
- *  Whatcom, and the other offices in Pierce, Clallam, Snohomish and San Juan, are not confirmed yet and
- *  stay unlabelled rather than guessed. */
+ *  - Whatcom: council and executive (charter section 4.10), assessor, auditor, treasurer and sheriff
+ *    (charter Article 4). The prosecutor and clerk are not listed there, so they stay unlabelled.
+ *  The other offices in Pierce, Clallam, Snohomish and San Juan are not confirmed yet and stay unlabelled
+ *  rather than guessed. */
 const NONPARTISAN_COUNTY_OFFICES: Record<string, "all" | CountyOffice[]> = {
   king: "all",
   clark: "all",
@@ -62,6 +64,7 @@ const NONPARTISAN_COUNTY_OFFICES: Record<string, "all" | CountyOffice[]> = {
   "san juan": ["board", "assessor", "treasurer", "auditor", "sheriff"],
   pierce: ["prosecutor"],
   clallam: ["prosecutor"],
+  whatcom: ["board", "executive", "assessor", "auditor", "treasurer", "sheriff"],
 };
 
 function isNonpartisanCountyOffice(county: string | null | undefined, title: string | null | undefined): boolean {
