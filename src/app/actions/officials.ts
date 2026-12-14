@@ -141,6 +141,8 @@ export interface CampaignFinanceRecord {
 }
 
 export interface OfficialProfile {
+  /** The city's own website, shown when the official has none of their own. */
+  jurisdiction_website?: string | null;
   id: string;
   official_name: string;
   office_title: string | null;
@@ -169,16 +171,16 @@ export async function getOfficialById(
   const { data, error } = await supabase
     .from("officials")
     .select(
-      "id, official_name, office_title, office_category, level, party, district, term_start, term_end, appointed_or_elected, phone, email, official_website, ballotpedia_url, key_committees, notes, source, source_url, last_verified_at, is_active, municipalities(name), counties(name)",
+      "id, official_name, office_title, office_category, level, party, district, term_start, term_end, appointed_or_elected, phone, email, official_website, ballotpedia_url, key_committees, notes, source, source_url, last_verified_at, is_active, municipalities(name, official_website), counties(name)",
     )
     .eq("id", id)
     .single();
 
   if (error || !data) return null;
   // Supabase returns a many-to-one FK join as a plain object, not an array.
-  const raw = data as unknown as Omit<OfficialProfile, "jurisdiction_name"> & {
+  const raw = data as unknown as Omit<OfficialProfile, "jurisdiction_name" | "jurisdiction_website"> & {
     is_active: boolean;
-    municipalities: { name: string } | null;
+    municipalities: { name: string; official_website: string | null } | null;
     counties: { name: string } | null;
   };
   // TEMP DEBUG — remove after verifying jurisdiction_name and official_website
@@ -189,7 +191,8 @@ export async function getOfficialById(
   if (!raw.is_active) return null;
   const jurisdiction_name = raw.municipalities?.name ?? raw.counties?.name ?? null;
   console.log("[getOfficialById] jurisdiction_name:", jurisdiction_name);
-  return { ...raw, jurisdiction_name } as OfficialProfile;
+  const jurisdiction_website = raw.municipalities?.official_website ?? null;
+  return { ...raw, jurisdiction_name, jurisdiction_website } as OfficialProfile;
 }
 
 export interface OfficialBio {
