@@ -154,12 +154,17 @@ export default async function OfficialPage({ params }: Props) {
             <Detail label="Email" value={official.email} />
           </dl>
           <div className="mt-4 flex flex-wrap gap-3">
-            {official.official_website && (
+            {official.official_website ? (
               <ExternalLink
                 href={normalizeUrl(official.official_website)}
                 label="Official website"
               />
-            )}
+            ) : official.jurisdiction_website ? (
+              <ExternalLink
+                href={normalizeUrl(official.jurisdiction_website)}
+                label={`${official.jurisdiction_name ?? "City"} website`}
+              />
+            ) : null}
             {official.ballotpedia_url && (
               <ExternalLink
                 href={normalizeUrl(official.ballotpedia_url)}
