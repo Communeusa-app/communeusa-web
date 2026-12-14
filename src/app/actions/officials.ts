@@ -162,6 +162,8 @@ export interface OfficialProfile {
   source: string | null;
   source_url: string | null;
   last_verified_at: string | null;
+  /** Date prior public offices were last reviewed against sources; null when not yet reviewed. */
+  history_reviewed_at?: string | null;
   jurisdiction_name: string | null;
 }
 
@@ -171,7 +173,7 @@ export async function getOfficialById(
   const { data, error } = await supabase
     .from("officials")
     .select(
-      "id, official_name, office_title, office_category, level, party, district, term_start, term_end, appointed_or_elected, phone, email, official_website, ballotpedia_url, key_committees, notes, source, source_url, last_verified_at, is_active, municipalities(name, official_website), counties(name)",
+      "id, official_name, office_title, office_category, level, party, district, term_start, term_end, appointed_or_elected, phone, email, official_website, ballotpedia_url, key_committees, notes, source, source_url, last_verified_at, history_reviewed_at, is_active, municipalities(name, official_website), counties(name)",
     )
     .eq("id", id)
     .single();
