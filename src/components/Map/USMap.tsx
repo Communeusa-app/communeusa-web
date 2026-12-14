@@ -72,6 +72,13 @@ interface DistrictTooltip {
   reps: string[];
 }
 
+interface DistrictPicker {
+  x: number;
+  y: number;
+  title: string;
+  reps: DistrictRep[];
+}
+
 interface Props {
   initialState?:      string;
   /** County to show highlighted when the map opens already zoomed into the initial state. */
@@ -132,6 +139,8 @@ export function USMap({
   const [simpleTooltip,   setSimpleTooltip]   = useState<SimpleTooltip | null>(null);
   const [countyTooltip,   setCountyTooltip]   = useState<CountyTooltip | null>(null);
   const [districtTooltip, setDistrictTooltip] = useState<DistrictTooltip | null>(null);
+  // Shown when a clicked district has more than one representative (State House has two seats).
+  const [districtPicker, setDistrictPicker] = useState<DistrictPicker | null>(null);
   const [mapLoading,      setMapLoading]      = useState(true);
   const [mapError,        setMapError]        = useState<string | null>(null);
 
@@ -142,6 +151,12 @@ export function USMap({
   useEffect(() => { onStateResetRef.current = onStateReset; });
   useEffect(() => { onCountyClickRef.current = onCountyClick; });
   useEffect(() => { districtTypeRef.current = districtType ?? null; }, [districtType]);
+  useEffect(() => {
+    if (!districtPicker) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setDistrictPicker(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [districtPicker]);
   useEffect(() => {
     districtOfficialsRef.current = districtOfficials ?? null;
     // colors depend on who holds each seat, so redraw an open district layer when that data arrives
@@ -269,6 +284,7 @@ export function USMap({
       if (!inStateViewRef.current) return;
       districtsLayer.selectAll("path").remove();
       setDistrictTooltip(null);
+      setDistrictPicker(null);
 
       if (!type) {
         countiesLayer.selectAll<SVGPathElement, GeoJSON.Feature>("path")
@@ -324,9 +340,14 @@ export function USMap({
           d3.select(this).transition().duration(120).attr("fill-opacity", DISTRICT_OPACITY);
           setDistrictTooltip(null);
         })
-        .on("click", (_, d) => {
+        .on("click", (ev, d) => {
           const reps = getDistrictReps(d, type);
-          if (reps.length > 0) window.location.href = `/officials/${reps[0].id}`;
+          if (reps.length === 0) return;
+          if (reps.length === 1) { window.location.href = `/officials/${reps[0].id}`; return; }
+          // Two or more seats: let the visitor choose which representative to open.
+          const title = (d.properties?.NAMELSAD as string) ?? `District ${getDistrictNum(d, type)}`;
+          setDistrictTooltip(null);
+          setDistrictPicker({ ...relPos(ev), title, reps });
         })
         .transition("fade").duration(400).attr("opacity", 1);
     };
@@ -646,6 +667,51 @@ export function USMap({
             </p>
           ))}
         </div>
+      )}
+      {/* Choose between the representatives of a district with more than one seat */}
+      {districtPicker && (
+        <>
+          <div className="pointer-events-auto absolute inset-0 z-20" onClick={() => setDistrictPicker(null)} aria-hidden />
+          <div
+            role="dialog"
+            aria-label={`Choose a representative for ${districtPicker.title}`}
+            className="pointer-events-auto absolute z-30 w-64 rounded-xl border border-line bg-surface p-3 shadow-lg"
+            style={{
+              left: Math.max(136, Math.min(districtPicker.x, (containerRef.current?.clientWidth ?? 640) - 136)),
+              top: Math.max(8, Math.min(districtPicker.y + 10, (containerRef.current?.clientHeight ?? 420) - 190)),
+              transform: "translateX(-50%)",
+            }}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-xs font-semibold text-fg">{districtPicker.title}</p>
+              <button
+                type="button"
+                onClick={() => setDistrictPicker(null)}
+                aria-label="Close"
+                className="-mt-0.5 rounded px-1 text-sm leading-none text-muted hover:text-fg"
+              >
+                ×
+              </button>
+            </div>
+            <p className="mt-0.5 text-xs text-muted">Choose a representative</p>
+            <ul className="mt-2 space-y-1.5">
+              {districtPicker.reps.map((r) => (
+                <li key={r.id}>
+                  <a
+                    href={`/officials/${r.id}`}
+                    className="flex items-center gap-2 rounded-lg border border-line px-2.5 py-2 text-xs hover:bg-line/40"
+                  >
+                    <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: PARTY_FILL[partyGroup(r.party)] }} />
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-fg">{r.name}</span>
+                      <span className="block text-muted">{partyLabel(r.party)}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
       )}
     </div>
   );
