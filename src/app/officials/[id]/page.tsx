@@ -245,6 +245,8 @@ interface HistoryItem {
   how: string | null;
   note: string | null;
   endsLabel: string | null;
+  source: string | null;
+  sourceUrl: string | null;
 }
 
 /** "County Councilmember" + "9" -> "County Councilmember, District 9"; "At-Large" stays as is. */
@@ -263,6 +265,8 @@ function buildHistory(official: OfficialProfile, terms: OfficialTerm[], district
       current: t.end_year === null,
       how: t.how_assumed === "appointed" ? "Appointed" : t.how_assumed === "elected" ? "Elected" : null,
       note: t.note,
+      source: t.source,
+      sourceUrl: t.source_url,
       // Only the current office carries the end of the present term.
       endsLabel: t.end_year === null && i === 0 && official.term_end ? `Current term ends ${official.term_end}` : null,
     }));
@@ -276,6 +280,8 @@ function buildHistory(official: OfficialProfile, terms: OfficialTerm[], district
       current: true,
       how: null,
       note: null,
+      source: null,
+      sourceUrl: null,
       endsLabel: official.term_end ? `Current term ends ${official.term_end}` : null,
     }];
   }
@@ -288,10 +294,10 @@ function OfficeHistory({ official, terms, district }: { official: OfficialProfil
     return (
       <Section title="Public office history">
         <p className="text-sm text-muted">No office history on file yet.</p>
+        <HistoryReviewNote reviewedAt={official.history_reviewed_at ?? null} />
       </Section>
     );
   }
-  const sourced = terms.find((t) => t.source);
   return (
     <Section title="Public office history">
       <ol className="relative ml-2 border-l border-line">
@@ -311,23 +317,34 @@ function OfficeHistory({ official, terms, district }: { official: OfficialProfil
             </div>
             {it.endsLabel && <p className="mt-1 text-xs text-muted">{it.endsLabel}</p>}
             {it.note && <p className="mt-1 text-xs text-muted leading-relaxed">{it.note}</p>}
+            {it.source && (
+              <p className="mt-1 text-[11px] text-muted">
+                Source:{" "}
+                {it.sourceUrl ? (
+                  <a href={it.sourceUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">
+                    {it.source}
+                  </a>
+                ) : (
+                  it.source
+                )}
+              </p>
+            )}
           </li>
         ))}
       </ol>
-      {sourced?.source && (
-        <p className="mt-5 text-[11px] text-muted">
-          Source:{" "}
-          {sourced.source_url ? (
-            <a href={sourced.source_url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-fg">
-              {sourced.source}
-            </a>
-          ) : (
-            sourced.source
-          )}
-        </p>
-      )}
+      <HistoryReviewNote reviewedAt={official.history_reviewed_at ?? null} />
     </Section>
   );
+}
+
+/** Says whether prior public offices have been checked, so an empty history is not mistaken for "none". */
+function HistoryReviewNote({ reviewedAt }: { reviewedAt: string | null }) {
+  if (!reviewedAt) {
+    return <p className="mt-4 text-[11px] text-muted">Prior public offices have not been reviewed yet.</p>;
+  }
+  const d = new Date(`${reviewedAt}T12:00:00`);
+  const label = d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return <p className="mt-4 text-[11px] text-muted">Prior public offices reviewed {label}. Offices not listed were not found in the sources checked.</p>;
 }
 
 const LICENSE_LINKS: Record<string, string> = {
