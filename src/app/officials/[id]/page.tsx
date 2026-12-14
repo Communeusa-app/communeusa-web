@@ -258,7 +258,23 @@ function withDistrict(title: string, district: string | null): string {
 
 function buildHistory(official: OfficialProfile, terms: OfficialTerm[], district: string | null): HistoryItem[] {
   if (terms.length > 0) {
-    return terms.map((t, i) => ({
+    // Recorded prior offices must not hide the seat they hold now.
+    const hasCurrent = terms.some((t) => t.end_year === null);
+    const currentFirst: HistoryItem[] =
+      !hasCurrent && official.term_start && official.office_title
+        ? [{
+            key: "current",
+            office: withDistrict(official.office_title, district),
+            years: `${official.term_start} – Present`,
+            current: true,
+            how: null,
+            note: null,
+            source: null,
+            sourceUrl: null,
+            endsLabel: official.term_end ? `Current term ends ${official.term_end}` : null,
+          }]
+        : [];
+    return [...currentFirst, ...terms.map((t, i) => ({
       key: t.id,
       office: t.office,
       years: t.end_year ? (t.end_year === t.start_year ? `${t.start_year}` : `${t.start_year} – ${t.end_year}`) : `${t.start_year} – Present`,
@@ -269,7 +285,7 @@ function buildHistory(official: OfficialProfile, terms: OfficialTerm[], district
       sourceUrl: t.source_url,
       // Only the current office carries the end of the present term.
       endsLabel: t.end_year === null && i === 0 && official.term_end ? `Current term ends ${official.term_end}` : null,
-    }));
+    }))];
   }
   // Nothing recorded yet: show what we do know about the present office.
   if (official.term_start && official.office_title) {
